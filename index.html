@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yurt Yemek Menüsü</title>
+    <style>
+        :root {
+            --primary: #007bff;
+            --success-bg: #d4edda;
+            --success-text: #155724;
+            --bg-color: #f4f4f9;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            padding-bottom: 20px;
+        }
+
+        .header {
+            background-color: var(--primary);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* --- TAKVİM STİLLERİ --- */
+        .calendar-wrapper {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .calendar-header button {
+            background: none;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 5px 10px;
+            cursor: pointer;
+            color: #555;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr); /* 7 Gün */
+            gap: 5px;
+            text-align: center;
+        }
+
+        .day-name {
+            font-size: 0.8em;
+            color: #777;
+            margin-bottom: 5px;
+        }
+
+        .day {
+            padding: 8px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .day:hover {
+            background-color: #f0f0f0;
+        }
+
+        /* Menüsü olan günler (Yeşilimsi) */
+        .day.has-menu {
+            background-color: var(--success-bg);
+            color: var(--success-text);
+            font-weight: bold;
+        }
+
+        /* Seçili Gün (Mavi) */
+        .day.selected {
+            background-color: var(--primary) !important;
+            color: white !important;
+            transform: scale(1.05);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* Boş (geçersiz) günler */
+        .day.empty {
+            cursor: default;
+            background: none;
+        }
+        
+        /* --- YEMEK LİSTESİ STİLLERİ --- */
+        .meal-section {
+            padding: 20px;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        h2 {
+            color: #333;
+            font-size: 1.3em;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+        }
+
+        ul {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        li {
+            padding: 8px 0;
+            border-bottom: 1px dashed #ddd;
+            color: #555;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+            font-style: italic;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div style="font-size: 1.2em; font-weight: bold;">İBB Yurt Menüsü</div>
+        <div id="selectedDateDisplay" style="font-size: 0.9em; opacity: 0.9; margin-top: 5px;"></div>
+    </div>
+
+    <div class="calendar-wrapper">
+        <div class="calendar-header">
+            <button onclick="changeMonth(-1)">&#8249;</button>
+            <span id="calendarMonthName">Kasım 2025</span>
+            <button onclick="changeMonth(1)">&#8250;</button>
+        </div>
+        
+        <div class="calendar-grid">
+            <div class="day-name">Pzt</div>
+            <div class="day-name">Sal</div>
+            <div class="day-name">Çar</div>
+            <div class="day-name">Per</div>
+            <div class="day-name">Cum</div>
+            <div class="day-name">Cmt</div>
+            <div class="day-name">Paz</div>
+        </div>
+        
+        <div id="calendarDays" class="calendar-grid"></div>
+    </div>
+
+    <div id="menuContent">
+        <div class="empty-message">Yükleniyor...</div>
+    </div>
+</div>
+
+<script>
+    let currentDate = new Date(); // Seçili olan gün
+    let currentMonth = new Date(); // Takvimde görüntülenen ay
+    let menuData = {};
+
+    // 1. Veriyi Çek
+    async function loadMenu() {
+        try {
+            // Eğer sunucuda değilse (dosyayı direkt açtıysan) buraya dikkat et
+            // Sunucu yoksa fetch çalışmaz, o zaman manuel veriyi buraya yapıştırabilirsin.
+            // Şimdilik fetch ile devam ediyoruz:
+            const response = await fetch('menu.json');
+            menuData = await response.json();
+            
+            // İlk açılışta bugünün tarihini ayarla
+            renderCalendar();
+            renderMenu();
+        } catch (error) {
+            console.error("Veri hatası:", error);
+            document.getElementById('menuContent').innerHTML = '<div class="empty-message">Menü verisi alınamadı. (Live Server kullanıyor musun?)</div>';
+        }
+    }
+
+    // Yardımcı: Tarihi YYYY-MM-DD formatına çevir
+    function formatDateKey(date) {
+        const d = new Date(date);
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    // 2. Takvimi Oluştur
+    function renderCalendar() {
+        const year = currentMonth.getFullYear();
+        const month = currentMonth.getMonth();
+
+        // Ay ismini yaz
+        const monthNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        document.getElementById('calendarMonthName').innerText = `${monthNames[month]} ${year}`;
+
+        const calendarDays = document.getElementById('calendarDays');
+        calendarDays.innerHTML = ""; // Temizle
+
+        // Ayın ilk günü ve toplam gün sayısı
+        const firstDayOfMonth = new Date(year, month, 1).getDay(); // Pazar=0, Pzt=1...
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        // Pazartesi'den başlatmak için ufak matematik (Pazar 0 ise 7 yapıyoruz ki döngü otursun)
+        let startDay = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
+
+        // Boş kutular (Ayın başındaki boşluklar)
+        for (let i = 0; i < startDay; i++) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'day empty';
+            calendarDays.appendChild(emptyDiv);
+        }
+
+        // Günleri doldur
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dayDiv = document.createElement('div');
+            dayDiv.innerText = day;
+            dayDiv.className = 'day';
+
+            // O günün tam tarihi
+            const checkDate = new Date(year, month, day);
+            const dateKey = formatDateKey(checkDate);
+
+            // 1. Menü var mı kontrol et (Varsa yeşil yap)
+            if (menuData[dateKey]) {
+                dayDiv.classList.add('has-menu');
+            }
+
+            // 2. Seçili gün mü? (Varsa mavi yap)
+            if (formatDateKey(currentDate) === dateKey) {
+                dayDiv.classList.add('selected');
+            }
+
+            // Tıklama olayı
+            dayDiv.onclick = () => {
+                currentDate = new Date(year, month, day);
+                renderCalendar(); // Takvimi yenile (seçimi güncellemek için)
+                renderMenu();     // Menüyü yenile
+            };
+
+            calendarDays.appendChild(dayDiv);
+        }
+    }
+
+    // 3. Menüyü Ekrana Bas
+    function renderMenu() {
+        const dateKey = formatDateKey(currentDate);
+        
+        // Başlık tarihi güncelle
+        const options = { weekday: 'long', day: 'numeric', month: 'long' };
+        document.getElementById('selectedDateDisplay').innerText = currentDate.toLocaleDateString('tr-TR', options);
+
+        const contentDiv = document.getElementById('menuContent');
+        const dayMenu = menuData[dateKey];
+
+        if (!dayMenu) {
+            contentDiv.innerHTML = `
+                <div class="empty-message">
+                    🍽️ Bu tarih (${dateKey}) için menü bulunamadı.<br>
+                    Lütfen takvimde yeşil renkli günleri seçin.
+                </div>`;
+            return;
+        }
+
+        let html = '';
+
+        // Kahvaltı
+        if (dayMenu.kahvalti && dayMenu.kahvalti.length > 0) {
+            html += `
+                <div class="meal-section">
+                    <h2>🍳 Kahvaltı</h2>
+                    <ul>${dayMenu.kahvalti.map(item => `<li>${item}</li>`).join('')}</ul>
+                </div>`;
+        }
+
+        // Akşam
+        if (dayMenu.aksam) {
+            html += `
+                <div class="meal-section">
+                    <h2>🍲 Akşam Yemeği</h2>
+                    <ul>${dayMenu.aksam.ana_menu.map(item => `<li><strong>${item}</strong></li>`).join('')}</ul>
+                    <div style="margin-top:10px; font-size:0.9em; color:#666;">
+                        <strong>Yan Ürünler:</strong> ${dayMenu.aksam.salatbar.join(', ')}
+                    </div>
+                </div>`;
+        }
+
+        contentDiv.innerHTML = html;
+    }
+
+    // Ay Değiştirme Butonları için
+    function changeMonth(offset) {
+        currentMonth.setMonth(currentMonth.getMonth() + offset);
+        renderCalendar();
+    }
+
+    // Başlat
+    loadMenu();
+
+</script>
+
+</body>
+</html>

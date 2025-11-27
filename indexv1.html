@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yurt Yemek Menüsü</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background-color: #007bff;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .date-display {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        .meal-section {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        .meal-section:last-child {
+            border-bottom: none;
+        }
+        h2 {
+            color: #333;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        ul {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+        li {
+            padding: 8px 0;
+            border-bottom: 1px dashed #ddd;
+            color: #555;
+            font-size: 1.1em;
+        }
+        li:last-child {
+            border-bottom: none;
+        }
+        .badge {
+            background-color: #e9ecef;
+            color: #495057;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            margin-left: 5px;
+        }
+        .empty-message {
+            text-align: center;
+            padding: 40px;
+            color: #777;
+        }
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px;
+            background: #f8f9fa;
+        }
+        button {
+            border: none;
+            background: none;
+            color: #007bff;
+            cursor: pointer;
+            font-size: 1em;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div>İBB Öğrenci Yurdu</div>
+        <div class="date-display" id="currentDate">Yükleniyor...</div>
+    </div>
+
+    <div class="nav-buttons">
+        <button onclick="changeDay(-1)">« Önceki Gün</button>
+        <button onclick="changeDay(1)">Sonraki Gün »</button>
+    </div>
+
+    <div id="menuContent">
+        </div>
+</div>
+
+<script>
+    let currentDate = new Date();
+    let menuData = {};
+
+    // JSON verisini çek
+    async function loadMenu() {
+        try {
+            const response = await fetch('menu.json');
+            menuData = await response.json();
+            renderMenu();
+        } catch (error) {
+            console.error("Veri yüklenemedi:", error);
+            document.getElementById('menuContent').innerHTML = '<div class="empty-message">Menü verisi yüklenirken hata oluştu.</div>';
+        }
+    }
+
+    function formatDateKey(date) {
+        const d = new Date(date);
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function renderMenu() {
+        const dateKey = formatDateKey(currentDate);
+        
+        // Tarihi başlığa yaz
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        document.getElementById('currentDate').innerText = currentDate.toLocaleDateString('tr-TR', options);
+
+        const contentDiv = document.getElementById('menuContent');
+        const dayMenu = menuData[dateKey];
+
+        if (!dayMenu) {
+            contentDiv.innerHTML = '<div class="empty-message">Bu tarih için menü bulunamadı.</div>';
+            return;
+        }
+
+        let html = '';
+
+        // Kahvaltı
+        if (dayMenu.kahvalti && dayMenu.kahvalti.length > 0) {
+            html += `
+                <div class="meal-section">
+                    <h2>🍳 Kahvaltı</h2>
+                    <ul>
+                        ${dayMenu.kahvalti.map(item => `<li>${cleanItem(item)}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        // Akşam Yemeği
+        if (dayMenu.aksam) {
+            html += `
+                <div class="meal-section">
+                    <h2>🍲 Akşam Yemeği</h2>
+                    <ul>
+                        ${dayMenu.aksam.ana_menu.map(item => `<li><strong>${cleanItem(item)}</strong></li>`).join('')}
+                    </ul>
+                    <h3 style="margin-top:15px; font-size:1rem; color:#666;">Salatbar & Yan Ürünler</h3>
+                    <ul>
+                         ${dayMenu.aksam.salatbar.map(item => `<li>${cleanItem(item)}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        contentDiv.innerHTML = html;
+    }
+
+    // Alerjen numaralarını temizlemek istersen (İsteğe bağlı)
+    function cleanItem(text) {
+        // İstersen parantez içindeki numaraları silmek için alttaki satırı aktif et:
+        return text.replace(/\s*\([\d,]+\)/g, '');
+        return text;
+    }
+
+    function changeDay(offset) {
+        currentDate.setDate(currentDate.getDate() + offset);
+        renderMenu();
+    }
+
+    loadMenu();
+</script>
+
+</body>
+</html>
